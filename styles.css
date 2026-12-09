@@ -62,3 +62,4 @@ th { color: var(--muted); font-weight: 600; }
 .stat b { display: block; font-size: 1.6rem; color: #fff; }
 .stat span { color: var(--muted); font-size: .85rem; }
 @media (max-width: 600px) { .hero h1 { font-size: 2rem; } table { font-size: .85rem; } }
+[hidden]{display:none!important}

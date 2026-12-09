@@ -8,9 +8,48 @@ const SUPABASE_URL = "https://dxabavraahtltkvvjzxg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_AR5VuSwve1f9zsTw1AR_8w_nlfZK0mT";
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const POSICIONES = ["Portero", "Defensa", "Lateral", "Centrocampista", "Mediapunta", "Extremo", "Delantero", "Base", "Escolta", "Alero", "Ala-pívot", "Pívot", "Colocador", "Opuesto", "Central", "Receptor", "Líbero", "Otra"];
 const NIVELES = ["Iniciación", "Amateur", "Regional", "Nacional", "Profesional"];
-const DEPORTES = ["Fútbol", "Fútbol sala", "Baloncesto", "Balonmano", "Voleibol", "Rugby", "Hockey", "Otro"];
+// Deportes y sus posiciones. Una lista vacía significa que en ese deporte no se marca posición.
+const POSICIONES_POR_DEPORTE = {
+  "Fútbol": ["Portero", "Defensa central", "Lateral", "Mediocentro", "Mediapunta", "Extremo", "Delantero"],
+  "Fútbol sala": ["Portero", "Cierre", "Ala", "Pívot", "Universal"],
+  "Baloncesto": ["Base", "Escolta", "Alero", "Ala-pívot", "Pívot"],
+  "Balonmano": ["Portero", "Central", "Lateral", "Extremo", "Pivote"],
+  "Voleibol": ["Colocador", "Opuesto", "Central", "Receptor", "Líbero"],
+  "Rugby": ["Pilier", "Talonador", "Segunda línea", "Tercera línea", "Medio melé", "Apertura", "Centro", "Ala", "Zaguero"],
+  "Hockey hierba": ["Portero", "Defensa", "Centrocampista", "Delantero"],
+  "Hockey patines": ["Portero", "Defensa", "Delantero"],
+  "Hockey hielo": ["Portero", "Defensa", "Centro", "Ala"],
+  "Waterpolo": ["Portero", "Boya", "Defensa", "Extremo", "Lateral"],
+  "Béisbol": ["Lanzador", "Receptor", "Primera base", "Segunda base", "Tercera base", "Campocorto", "Jardinero"],
+  "Sóftbol": ["Lanzador", "Receptor", "Primera base", "Segunda base", "Tercera base", "Campocorto", "Jardinero"],
+  "Fútbol americano": ["Quarterback", "Running back", "Receptor", "Línea ofensiva", "Línea defensiva", "Linebacker", "Defensive back", "Pateador"],
+  "Fútbol playa": ["Portero", "Defensa", "Ala", "Pívot"],
+  "Vóley playa": ["Bloqueador", "Defensor"],
+  "Lacrosse": ["Portero", "Defensa", "Centrocampista", "Ataque"],
+  "Ultimate": ["Handler", "Cutter"],
+  "Atletismo": [], "Natación": [], "Tenis": [], "Pádel": [], "Tenis de mesa": [], "Bádminton": [],
+  "Ciclismo": [], "Triatlón": [], "Gimnasia artística": [], "Gimnasia rítmica": [], "Golf": [],
+  "Boxeo": [], "Judo": [], "Kárate": [], "Taekwondo": [], "Lucha": [], "Esgrima": [],
+  "Escalada": [], "Surf": [], "Remo": [], "Piragüismo": [], "Vela": [], "Patinaje": [], "Esquí": [],
+  "Tiro con arco": [], "Hípica": [], "Halterofilia": [], "Crossfit": [],
+};
+const DEPORTES = Object.keys(POSICIONES_POR_DEPORTE).sort((a, b) => a.localeCompare(b, "es"));
+const posicionesDe = (deporte) => POSICIONES_POR_DEPORTE[deporte] || [];
+
+// Enlaza un desplegable de deporte con el de posición: solo muestra las posiciones de ese deporte
+// y oculta la posición cuando el deporte no la usa. "wrap" es el elemento que se oculta.
+function enlazaDeportePosicion(selDeporte, selPosicion, wrap, placeholder, onChange) {
+  const actualizar = () => {
+    const lista = posicionesDe(selDeporte.value);
+    selPosicion.innerHTML = opts(lista, "", placeholder);
+    selPosicion.disabled = lista.length === 0;
+    wrap.hidden = selDeporte.value !== "" && lista.length === 0;
+    if (!selDeporte.value) { selPosicion.disabled = true; wrap.hidden = false; }
+  };
+  selDeporte.addEventListener("change", () => { actualizar(); onChange?.(); });
+  actualizar();
+}
 const ESTADOS_PLAZA = ["Abierta", "Cerrada"];
 const RESULTADOS = ["Pendiente", "Apto", "No apto"];
 
@@ -114,14 +153,17 @@ async function vistaJugadores() {
     <p class="muted">Busca deportistas por nombre, posición y nivel.</p>
     <div class="filters">
       <input id="f-texto" placeholder="Buscar por nombre…">
-      <select id="f-pos">${opts(POSICIONES, "", "Todas las posiciones")}</select>
+      <select id="f-dep">${opts(DEPORTES, "", "Todos los deportes")}</select>
+      <span id="f-pos-wrap"><select id="f-pos"></select></span>
       <select id="f-nivel">${opts(NIVELES, "", "Todos los niveles")}</select>
     </div>
     <div id="lista" class="grid"><p class="muted">Cargando…</p></div>`;
   const lista = document.getElementById("lista");
   const cargar = async () => {
-    let query = db.from("jugadores").select("dni_jugador, nombre_apellidos, fecha_nacimiento, posicion, nivel, foto_perfil, video(count)").order("nombre_apellidos");
+    let query = db.from("jugadores").select("dni_jugador, nombre_apellidos, fecha_nacimiento, deporte, posicion, nivel, foto_perfil, video(count)").order("nombre_apellidos");
     const t = document.getElementById("f-texto").value.trim();
+    const dep = document.getElementById("f-dep").value;
+    if (dep) query = query.eq("deporte", dep);
     const p = document.getElementById("f-pos").value;
     const n = document.getElementById("f-nivel").value;
     if (t) query = query.ilike("nombre_apellidos", `%${t}%`);
@@ -135,13 +177,14 @@ async function vistaJugadores() {
             <h3>${esc(j.nombre_apellidos)}</h3>
             <p>${edad(j.fecha_nacimiento) != null ? edad(j.fecha_nacimiento) + " años" : "Edad no indicada"}</p>
           </div></div>
-          <p>${j.posicion ? `<span class="tag">${esc(j.posicion)}</span>` : ""}${j.nivel ? `<span class="tag ok">${esc(j.nivel)}</span>` : ""}
+          <p>${j.deporte ? `<span class="tag">${esc(j.deporte)}</span>` : ""}${j.posicion ? `<span class="tag">${esc(j.posicion)}</span>` : ""}${j.nivel ? `<span class="tag ok">${esc(j.nivel)}</span>` : ""}
           <span class="tag">🎬 ${j.video?.[0]?.count ?? 0} vídeos</span></p>
         </a>`).join("") : `<div class="empty">No hay jugadores con esos filtros.</div>`;
     } catch (err) { lista.innerHTML = errorBox(err); }
   };
   let t;
   document.getElementById("f-texto").addEventListener("input", () => { clearTimeout(t); t = setTimeout(cargar, 250); });
+  enlazaDeportePosicion(document.getElementById("f-dep"), document.getElementById("f-pos"), document.getElementById("f-pos-wrap"), "Todas las posiciones", cargar);
   document.getElementById("f-pos").addEventListener("change", cargar);
   document.getElementById("f-nivel").addEventListener("change", cargar);
   cargar();
@@ -155,13 +198,19 @@ function vistaNuevoJugador() {
       <label>DNI *<input name="dni_jugador" required maxlength="12" placeholder="12345678A"></label>
       <label>Nombre y apellidos *<input name="nombre_apellidos" required></label>
       <label>Fecha de nacimiento<input type="date" name="fecha_nacimiento"></label>
-      <label>Posición<select name="posicion">${opts(POSICIONES, "", "Elige posición")}</select></label>
+      <label>Deporte *<select name="deporte" id="sel-dep" required>${opts(DEPORTES, "", "Elige deporte")}</select></label>
+      <label id="pos-wrap">Posición<select name="posicion" id="sel-pos"></select></label>
       <label>Nivel<select name="nivel">${opts(NIVELES, "", "Elige nivel")}</select></label>
       <label>Foto de perfil (enlace a una imagen)<input type="url" name="foto_perfil" placeholder="https://…"></label>
       <div class="row"><button type="submit">Guardar ficha</button><a class="btn ghost" href="#/jugadores">Cancelar</a></div>
     </form>`;
+  enlazaDeportePosicion(document.getElementById("sel-dep"), document.getElementById("sel-pos"), document.getElementById("pos-wrap"), "Elige primero el deporte");
+  document.getElementById("sel-dep").addEventListener("change", (e) => {
+    document.getElementById("sel-pos").options[0].textContent = e.target.value ? "Elige posición" : "Elige primero el deporte";
+  });
   onSubmit(document.getElementById("form"), async (d) => {
     d.dni_jugador = d.dni_jugador.toUpperCase();
+    if (!posicionesDe(d.deporte).length) d.posicion = null;
     await q(db.from("jugadores").insert(d));
     toast("Ficha creada");
     location.hash = `#/jugadores/${encodeURIComponent(d.dni_jugador)}`;
@@ -187,7 +236,7 @@ async function vistaFichaJugador(dni) {
     <div class="row" style="margin:14px 0">${avatar(j)}<div>
       <h1>${esc(j.nombre_apellidos)}</h1>
       <p class="muted" style="margin:0">${edad(j.fecha_nacimiento) != null ? edad(j.fecha_nacimiento) + " años · " : ""}Nacimiento: ${fecha(j.fecha_nacimiento)}</p>
-      <p>${j.posicion ? `<span class="tag">${esc(j.posicion)}</span>` : ""}${j.nivel ? `<span class="tag ok">${esc(j.nivel)}</span>` : ""}</p>
+      <p>${j.deporte ? `<span class="tag">${esc(j.deporte)}</span>` : ""}${j.posicion ? `<span class="tag">${esc(j.posicion)}</span>` : ""}${j.nivel ? `<span class="tag ok">${esc(j.nivel)}</span>` : ""}</p>
     </div></div>
 
     <h2>🎬 Mejores jugadas (${videos.length})</h2>
@@ -290,14 +339,15 @@ async function vistaClub(cif) {
       : `<div class="empty">Este club aún no ha publicado plazas.</div>`}
     <details class="panel" open><summary>+ Publicar plaza</summary>
       <form class="inline" id="f-plaza">
-        <label>Deporte<select name="deporte">${opts(DEPORTES, "Fútbol")}</select></label>
-        <label>Posición buscada<select name="posicion_buscada">${opts(POSICIONES)}</select></label>
+        <label>Deporte<select name="deporte" id="pl-dep" required>${opts(DEPORTES, "", "Elige deporte")}</select></label>
+        <label id="pl-pos-wrap">Posición buscada<select name="posicion_buscada" id="pl-pos"></select></label>
         <label>Equipo<input name="equipo" placeholder="Juvenil A, Senior…"></label>
         <label>Estado<select name="estado">${opts(ESTADOS_PLAZA, "Abierta")}</select></label>
         <button type="submit">Publicar</button>
       </form>
     </details>
     <p><a href="#/jugadores">Buscar jugadores →</a></p>`;
+  enlazaDeportePosicion(document.getElementById("pl-dep"), document.getElementById("pl-pos"), document.getElementById("pl-pos-wrap"), "Cualquiera");
   onSubmit(document.getElementById("f-plaza"), async (d) => {
     await q(db.from("plaza").insert({ ...d, cif_club: c.cif_club }));
     toast("Plaza publicada"); vistaClub(cif);
@@ -310,7 +360,7 @@ async function vistaPlazas() {
     <p class="muted">Plazas que publican los clubes. Apúntate a una prueba con tu DNI.</p>
     <div class="filters">
       <select id="f-dep">${opts(DEPORTES, "", "Todos los deportes")}</select>
-      <select id="f-pos">${opts(POSICIONES, "", "Todas las posiciones")}</select>
+      <span id="f-pos-wrap"><select id="f-pos"></select></span>
       <select id="f-est">${opts(ESTADOS_PLAZA, "Abierta", "Cualquier estado")}</select>
     </div>
     <div id="lista" class="grid"><p class="muted">Cargando…</p></div>`;
@@ -325,7 +375,7 @@ async function vistaPlazas() {
       const data = await q(query);
       lista.innerHTML = data.length ? data.map((p) => `
         <div class="card">
-          <h3>${esc(p.posicion_buscada || "Plaza")} · ${esc(p.deporte || "")}</h3>
+          <h3>${esc([p.deporte, p.posicion_buscada].filter(Boolean).join(" · ") || "Plaza")}</h3>
           <p><a href="#/clubes/${encodeURIComponent(p.club?.cif_club)}">${esc(p.club?.nombre_club)}</a>${p.club?.ciudad ? " · " + esc(p.club.ciudad) : ""}</p>
           <p>${p.equipo ? `<span class="tag">${esc(p.equipo)}</span>` : ""}<span class="tag ${p.estado === "Abierta" ? "ok" : ""}">${esc(p.estado || "—")}</span>
           <span class="tag">${p.solicita_prueba?.[0]?.count ?? 0} solicitudes</span></p>
@@ -344,7 +394,8 @@ async function vistaPlazas() {
       }));
     } catch (err) { lista.innerHTML = errorBox(err); }
   };
-  ["f-dep", "f-pos", "f-est"].forEach((id) => document.getElementById(id).addEventListener("change", cargar));
+  enlazaDeportePosicion(document.getElementById("f-dep"), document.getElementById("f-pos"), document.getElementById("f-pos-wrap"), "Todas las posiciones", cargar);
+  ["f-pos", "f-est"].forEach((id) => document.getElementById(id).addEventListener("change", cargar));
   cargar();
 }
 
@@ -356,11 +407,11 @@ async function vistaPruebas() {
   const lista = document.getElementById("lista");
   try {
     const data = await q(db.from("solicita_prueba")
-      .select("*, jugadores(dni_jugador, nombre_apellidos, posicion, nivel), plaza(deporte, posicion_buscada, equipo, club(cif_club, nombre_club))")
+      .select("*, jugadores(dni_jugador, nombre_apellidos, deporte, posicion, nivel), plaza(deporte, posicion_buscada, equipo, club(cif_club, nombre_club))")
       .order("fecha", { ascending: false, nullsFirst: false }));
     lista.innerHTML = data.length ? `<table><thead><tr><th>Jugador</th><th>Club</th><th>Plaza</th><th>Fecha</th><th>Resultado</th></tr></thead><tbody>
       ${data.map((s) => `<tr>
-        <td><a href="#/jugadores/${encodeURIComponent(s.dni_jugador)}">${esc(s.jugadores?.nombre_apellidos)}</a><br><span class="muted">${esc([s.jugadores?.posicion, s.jugadores?.nivel].filter(Boolean).join(" · "))}</span></td>
+        <td><a href="#/jugadores/${encodeURIComponent(s.dni_jugador)}">${esc(s.jugadores?.nombre_apellidos)}</a><br><span class="muted">${esc([s.jugadores?.deporte, s.jugadores?.posicion, s.jugadores?.nivel].filter(Boolean).join(" · "))}</span></td>
         <td><a href="#/clubes/${encodeURIComponent(s.plaza?.club?.cif_club)}">${esc(s.plaza?.club?.nombre_club)}</a></td>
         <td>${esc([s.plaza?.deporte, s.plaza?.posicion_buscada, s.plaza?.equipo].filter(Boolean).join(" · "))}</td>
         <td>${fecha(s.fecha)}</td><td>${resultadoTag(s.resultado)}</td></tr>`).join("")}</tbody></table>`
