@@ -1,0 +1,9 @@
+// Configuración de Cloudflare Workers (solo archivos estáticos).
+// La web se publica desde la raíz del repositorio; .assetsignore deja fuera lo que no es web.
+{
+  "name": "scoutzone",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./"
+  }
+}
