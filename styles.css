@@ -63,3 +63,19 @@ th { color: var(--muted); font-weight: 600; }
 .stat span { color: var(--muted); font-size: .85rem; }
 @media (max-width: 600px) { .hero h1 { font-size: 2rem; } table { font-size: .85rem; } }
 [hidden]{display:none!important}
+nav { align-items: center; }
+nav .btn { color: #052e16; padding: 7px 12px; }
+nav button.ghost { padding: 7px 12px; }
+.small { font-size: .8rem; padding: 5px 9px; }
+label.choice { display: flex !important; flex-direction: row; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; color: var(--text) !important; cursor: pointer; }
+label.choice:has(input:checked) { border-color: var(--accent); }
+.convs { display: grid; gap: 10px; max-width: 720px; }
+.conv { display: flex !important; align-items: center; gap: 12px; }
+.conv-txt { flex: 1; min-width: 0; }
+.conv-txt p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; height: min(60vh, 520px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.burbuja { align-self: flex-start; max-width: 75%; background: #334155; color: #fff; padding: 8px 12px; border-radius: 14px 14px 14px 4px; white-space: pre-wrap; word-wrap: break-word; }
+.burbuja.mia { align-self: flex-end; background: var(--accent-dark); border-radius: 14px 14px 4px 14px; }
+.burbuja span { display: block; font-size: .7rem; opacity: .7; margin-top: 3px; text-align: right; }
+.chat-form { display: flex; gap: 8px; margin-top: 10px; max-width: 760px; }
+.chat-form input { flex: 1; }
