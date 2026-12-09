@@ -20,8 +20,8 @@ language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.plaza p join public.club c on c.cif_club = p.cif_club
                  where p.codigo_plaza = p_codigo and c.user_id = (select auth.uid()))
 $$;
-revoke execute on function public.mi_dni(), public.mi_cif(), public.es_mi_plaza(bigint) from public, anon;
-grant execute on function public.mi_dni(), public.mi_cif(), public.es_mi_plaza(bigint) to authenticated;
+
+create index on public.mensaje (dni_jugador, cif_club, fecha_hora);
 
 -- 3-7. Se reescriben las políticas de la primera versión (alter, sin borrar) y se añaden las nuevas.
 -- Jugadores y clubes: todos los ven; cada cuenta crea y edita solo su ficha
@@ -68,7 +68,6 @@ create policy "enviar mensaje" on public.mensaje for insert to authenticated
     (remitente = 'jugador' and dni_jugador = (select public.mi_dni()))
     or (remitente = 'club' and cif_club = (select public.mi_cif()))
   );
-create index on public.mensaje (dni_jugador, cif_club, fecha_hora);
 
 -- 9. Mensajes en tiempo real
 alter publication supabase_realtime add table public.mensaje;
