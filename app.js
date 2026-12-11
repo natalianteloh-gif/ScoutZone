@@ -35,17 +35,25 @@ const POSICIONES_POR_DEPORTE = {
   "Tiro con arco": [], "Hípica": [], "Halterofilia": [], "Crossfit": [],
 };
 const DEPORTES = Object.keys(POSICIONES_POR_DEPORTE).sort((a, b) => a.localeCompare(b, "es"));
-const posicionesDe = (deporte) => POSICIONES_POR_DEPORTE[deporte] || [];
+// Deportes sin posiciones (lista vacía) usan una única opción común.
+const POSICION_UNICA = "Posición única";
+const posicionesDe = (deporte) => {
+  if (!deporte) return [];
+  const lista = POSICIONES_POR_DEPORTE[deporte] || [];
+  return lista.length ? lista : [POSICION_UNICA];
+};
 
-// Enlaza un desplegable de deporte con el de posición: solo muestra las posiciones de ese deporte
-// y oculta la posición cuando el deporte no la usa. "wrap" es el elemento que se oculta.
+// Enlaza un desplegable de deporte con el de posición: solo muestra las posiciones de ese deporte.
+// En los deportes sin posiciones solo aparece "Posición única", ya elegida.
 function enlazaDeportePosicion(selDeporte, selPosicion, wrap, placeholder, onChange) {
   const actualizar = () => {
     const lista = posicionesDe(selDeporte.value);
-    selPosicion.innerHTML = opts(lista, "", placeholder);
+    const unica = lista.length === 1 && lista[0] === POSICION_UNICA;
+    // En formularios se deja ya elegida; en los filtros se mantiene "Todas las posiciones".
+    const esFiltro = placeholder === "Todas las posiciones";
+    selPosicion.innerHTML = unica && !esFiltro ? opts(lista, POSICION_UNICA) : opts(lista, "", placeholder);
     selPosicion.disabled = lista.length === 0;
-    wrap.hidden = selDeporte.value !== "" && lista.length === 0;
-    if (!selDeporte.value) { selPosicion.disabled = true; wrap.hidden = false; }
+    wrap.hidden = false;
   };
   selDeporte.addEventListener("change", () => { actualizar(); onChange?.(); });
   actualizar();
@@ -301,11 +309,10 @@ function formularioJugador() {
   enlazaDeportePosicion(document.getElementById("sel-dep"), document.getElementById("sel-pos"), document.getElementById("pos-wrap"), "Elige primero el deporte");
   document.getElementById("sel-dep").addEventListener("change", (e) => {
     const o = document.getElementById("sel-pos").options[0];
-    if (o) o.textContent = e.target.value ? "Elige posición" : "Elige primero el deporte";
+    if (o && o.value === "") o.textContent = e.target.value ? "Elige posición" : "Elige primero el deporte";
   });
   onSubmit(document.getElementById("form"), async (d) => {
     d.dni_jugador = d.dni_jugador.toUpperCase();
-    if (!posicionesDe(d.deporte).length) d.posicion = null;
     await q(db.from("jugadores").insert({ ...d, user_id: yo.user.id }));
     await db.auth.updateUser({ data: { rol: "jugador" } });
     await cargarSesion();
