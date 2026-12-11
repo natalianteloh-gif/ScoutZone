@@ -346,15 +346,40 @@ function formularioClub() {
 }
 
 // ---------- jugadores ----------
+// Formas de ordenar la lista de jugadores. Los datos vacíos van siempre al final.
+const nivelNum = (n) => { const i = NIVELES.indexOf(n); return i < 0 ? null : i; };
+const fechaNum = (d) => (d ? new Date(d).getTime() : null);
+const porTexto = (campo) => (a, b) => (a[campo] ?? "").localeCompare(b[campo] ?? "", "es");
+const ORDENES = {
+  nombre:      { texto: "Nombre",               campo: (j) => j.nombre_apellidos, txt: true },
+  nivel_asc:   { texto: "Nivel: menor a mayor",   campo: (j) => nivelNum(j.nivel) },
+  nivel_desc:  { texto: "Nivel: mayor a menor",   campo: (j) => nivelNum(j.nivel), desc: true },
+  posicion:    { texto: "Posición",             campo: (j) => j.posicion, txt: true },
+  deporte:     { texto: "Deporte",              campo: (j) => j.deporte, txt: true },
+  edad_asc:    { texto: "Edad: menor a mayor",    campo: (j) => fechaNum(j.fecha_nacimiento), desc: true },
+  edad_desc:   { texto: "Edad: mayor a menor",    campo: (j) => fechaNum(j.fecha_nacimiento) },
+  videos:      { texto: "Más vídeos",                 campo: (j) => j.video?.[0]?.count ?? 0, desc: true },
+};
+function ordenarJugadores(lista, clave) {
+  const o = ORDENES[clave] || ORDENES.nombre;
+  return [...lista].sort((a, b) => {
+    const va = o.campo(a), vb = o.campo(b);
+    const vacioA = va == null || va === "", vacioB = vb == null || vb === "";
+    if (vacioA || vacioB) return vacioA === vacioB ? porTexto("nombre_apellidos")(a, b) : vacioA ? 1 : -1;
+    const c = o.txt ? String(va).localeCompare(String(vb), "es") : va - vb;
+    return (o.desc ? -c : c) || porTexto("nombre_apellidos")(a, b);
+  });
+}
 async function vistaJugadores() {
   app.innerHTML = `
     <h1>Jugadores</h1>
     <p class="muted">Busca deportistas por nombre, deporte, posición y nivel.</p>
     <div class="filters">
-      <input id="f-texto" placeholder="Buscar por nombre…">
+      <input id="f-texto" placeholder="Buscar por nombre…" style="width:170px">
       <select id="f-dep">${opts(DEPORTES, "", "Todos los deportes")}</select>
       <span id="f-pos-wrap"><select id="f-pos"></select></span>
       <select id="f-nivel">${opts(NIVELES, "", "Todos los niveles")}</select>
+      <span class="ordenar">Ordenar por <select id="f-orden">${Object.entries(ORDENES).map(([k, o]) => `<option value="${k}">${esc(o.texto)}</option>`).join("")}</select></span>
     </div>
     <div id="lista" class="grid"><p class="muted">Cargando…</p></div>`;
   const lista = document.getElementById("lista");
@@ -369,7 +394,7 @@ async function vistaJugadores() {
     if (p) query = query.eq("posicion", p);
     if (n) query = query.eq("nivel", n);
     try {
-      const data = await q(query);
+      const data = ordenarJugadores(await q(query), document.getElementById("f-orden").value);
       lista.innerHTML = data.length ? data.map((j) => `
         <a class="card" href="#/jugadores/${encodeURIComponent(j.dni_jugador)}">
           <div class="row">${avatar(j.foto_perfil, j.nombre_apellidos)}<div>
@@ -386,6 +411,7 @@ async function vistaJugadores() {
   enlazaDeportePosicion(document.getElementById("f-dep"), document.getElementById("f-pos"), document.getElementById("f-pos-wrap"), "Todas las posiciones", cargar);
   document.getElementById("f-pos").addEventListener("change", cargar);
   document.getElementById("f-nivel").addEventListener("change", cargar);
+  document.getElementById("f-orden").addEventListener("change", cargar);
   cargar();
 }
 
